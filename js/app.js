@@ -107,14 +107,14 @@
       input.type = show ? 'text' : 'password';
       $('#eye').setAttribute('aria-pressed', String(show));
     });
-    // Company logo: used when assets/logo.png exists, otherwise the text logo stays.
+    // Company logo: used when assets/logo.webp exists, otherwise the text logo stays.
     const logo = new Image();
     logo.onload = () => $$('.logo').forEach((box) => {
       $('img', box).src = logo.src;
       $('img', box).hidden = false;
       $('.logo-text', box).hidden = true;
     });
-    logo.src = 'assets/logo.png';
+    logo.src = 'assets/logo.webp';
     main().addEventListener('click', (e) => {
       const b = e.target.closest('[data-h]');
       if (!b) return;
