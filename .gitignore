@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.vercel/
+node_modules/
+# Real inventory exports must not reach a repository
+inventory_*.xlsx
+before-restore_*.xlsx
+my-unsynced-copy_*.xlsx
+data/

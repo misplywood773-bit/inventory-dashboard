@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Inventory &amp; Asset Allocation</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <noscript>This application needs JavaScript.</noscript>
+
+  <div id="login" class="login" hidden>
+    <form id="login-form" class="card" novalidate>
+      <p class="brand">Inventory &amp; Assets</p>
+      <h1 id="login-title">Sign in</h1>
+      <p id="login-note" class="muted"></p>
+      <label class="field"><span>Username</span><input name="username" autocomplete="username" required></label>
+      <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="form-error" role="alert"></p>
+      <button type="submit" class="primary">Sign in</button>
+    </form>
+  </div>
+
+  <div id="app" hidden>
+    <header class="topbar">
+      <button type="button" id="menu" class="icon" aria-label="Toggle menu">☰</button>
+      <span class="brand">Inventory &amp; Assets</span>
+      <span class="spacer"></span>
+      <button type="button" id="sync" class="sync" title="Sync status"></button>
+      <button type="button" id="export">Export .xlsx</button>
+      <span id="who" class="muted"></span>
+      <button type="button" id="logout">Sign out</button>
+    </header>
+    <nav class="nav" aria-label="Main">
+      <a href="#dashboard">Overview</a>
+      <a href="#sims">SIM Cards</a>
+      <a href="#kits">Sales Team Kit</a>
+      <a href="#assets">Head Office Assets</a>
+      <a href="#employees">Employees</a>
+      <a href="#log">Audit Trail</a>
+      <a href="#import">Import</a>
+      <a href="#settings">Settings</a>
+    </nav>
+    <main id="main"></main>
+  </div>
+
+  <dialog id="modal"></dialog>
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/excel.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/actions.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/sample.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
