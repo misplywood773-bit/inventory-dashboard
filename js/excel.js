@@ -203,7 +203,7 @@
   }
 
   function restore(wb) {
-    if (!App.auth.canWrite()) throw new Error('Your role is read-only.');
+    if (!App.auth.isAdmin()) throw new Error('Only an admin can restore a backup.');
     const data = fromWorkbook(wb);
     const issues = S.problems(data);
     if (issues.length) throw new Error(`Backup not restored:\n${issues.join('\n')}`);

@@ -51,7 +51,7 @@
     $('#app').hidden = false;
     const u = App.auth.user();
     document.body.dataset.role = u.role;
-    $('#who-name').textContent = u.role === 'admin' ? 'System Admin' : 'Viewer';
+    $('#who-name').textContent = u.name && u.name !== u.username ? u.name : u.role === 'admin' ? 'System Admin' : u.role === 'staff' ? 'HR / Staff' : 'View only';
     $('#who').textContent = `@${u.username} · ${u.role.toUpperCase()}`;
     App.render();
     await App.sync.pull();
@@ -70,6 +70,12 @@
     $('#login-form input[name=username]').focus();
   }
 
+  /* Pick up teammates' changes, so people rarely edit an out-of-date copy. */
+  function refresh() {
+    if (!loggedIn() || document.visibilityState !== 'visible' || $('#modal').open) return;
+    if (App.auth.mode() === 'server' && !App.store.meta().dirty) App.sync.pull(true);
+  }
+
   async function boot() {
     await App.auth.init();
 
@@ -83,7 +89,7 @@
       try {
         const username = f.elements.username.value;
         const password = f.elements.password.value;
-        if (App.auth.needsSetup()) await App.auth.addUser(username, password, 'admin');
+        if (App.auth.needsSetup()) await App.auth.createFirstAdmin(username, password);
         await App.auth.login(username, password);
         f.reset();
         await enter();
@@ -127,6 +133,8 @@
       window.scrollTo(0, 0);
     });
     App.store.onChange(() => App.render());
+    setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
     App.sync.onState(showSync);
     showSync(App.sync.state());
 

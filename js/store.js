@@ -355,6 +355,7 @@
 
     /** Delete a wrongly entered stock row. kind: sim | kit | asset */
     removeStock(kind, id) {
+      if (!App.auth.isAdmin()) fail('Only an admin can delete records.');
       return tx((d) => {
         const [sheet, key] = { sim: ['sim_inventory', 'sim_number'], kit: ['sales_kit_stock', 'receipt_id'], asset: ['head_office_assets', 'asset_id'] }[kind];
         const i = d[sheet].findIndex((r) => r[key] === id);
@@ -382,6 +383,7 @@
     },
 
     setThresholds(values) {
+      if (!App.auth.isAdmin()) fail('Only an admin can change thresholds.');
       return tx((d) => {
         d.stock_thresholds = Object.entries(values).map(([item, t]) => {
           const n = Number(t);

@@ -30,9 +30,10 @@
 
   const remoteTables = (res) => (res.xlsx ? App.excel.fromBase64(res.xlsx) : S.normalise(res.tables));
 
-  async function pull() {
+  /** quiet: background refresh, which leaves the status and screen alone unless the server changed. */
+  async function pull(quiet) {
     if (App.auth.mode() !== 'server') return set('local', 'Saved in this browser only');
-    set('busy', 'Checking server…');
+    if (!quiet) set('busy', 'Checking server…');
     try {
       const res = await call('GET');
       if (!res.backend) return set('local', 'No backend configured: saved in this browser');
@@ -44,6 +45,7 @@
         return set('ok', 'Connected, server is empty');
       }
       if (!meta.dirty) {
+        if (quiet && meta.baseVersion === res.version) return set('ok', 'Synced');
         S.replace(remoteTables(res), { version: res.version });
         return set('ok', 'Synced');
       }

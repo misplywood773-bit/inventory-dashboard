@@ -9,6 +9,7 @@ const throws = (fn, part) => {
   try { fn(); } catch (e) { if (!e.message.includes(part)) throw new Error(`wrong error: ${e.message}`); return; }
   throw new Error(`expected an error containing "${part}"`);
 };
+window.App.auth.isAdmin = () => true;
 const reset = () => S.replace(S.emptyDb(), { version: null });
 const emp = (id) => ({ employee_id: id, name: `N ${id}`, department: 'Sales', designation: 'Exec' });
 const item = (name) => S.stockByItem().find((r) => r.item === name);
@@ -136,6 +137,39 @@ await test('server auth and GitHub sync, including conflicts and roles', async (
     eq((await call(sync, 'PUT', { version: null, xlsx }, admin)).code, 409);
     eq((await call(sync, 'PUT', { version: 's1', xlsx }, admin)).body.version, 's2');
     eq((await call(sync, 'GET', null, viewer)).body.xlsx, xlsx);
+  } finally {
+    window.fetch = realFetch;
+  }
+});
+
+await test('admin adds HR users who can save; blocking and password reset sign them out', async () => {
+  const { default: manage } = await import('../api/users.js');
+  const realFetch = window.fetch;
+  const files = {};
+  let n = 0;
+  const reply = (status, body) => new Response(JSON.stringify(body), { status });
+  window.fetch = async (url, opt = {}) => {
+    if (url.includes('/branches/')) return reply(200, {});
+    const path = url.split('/contents/')[1].split('?')[0];
+    if (opt.method === 'PUT') { files[path] = { sha: `u${++n}`, content: JSON.parse(opt.body).content }; return reply(200, { content: files[path] }); }
+    return files[path] ? reply(200, files[path]) : reply(404, {});
+  };
+  try {
+    const login = async (username, password) => (await call(auth, 'POST', { username, password })).body.token;
+    const admin = await login('a', 'test-pass-1');
+    const add = { action: 'add', username: 'hr.lead', name: 'HR Lead', role: 'staff', password: 'test-pass-3' };
+    eq((await call(manage, 'POST', add, admin)).code, 200, 'add');
+    eq((await call(manage, 'POST', add, admin)).code, 400, 'duplicate');
+    eq(atob(files['data/users.json'].content).includes('test-pass-3'), false, 'password stored in clear');
+    const hr = await login('hr.lead', 'test-pass-3');
+    eq((await call(manage, 'GET', null, hr)).code, 403, 'staff managing users');
+    eq((await call(sync, 'PUT', { version: null, xlsx: X.toBase64(S.db()) }, hr)).code, 200, 'staff save');
+    const change = { action: 'update', username: 'hr.lead', name: 'HR Lead', role: 'staff', active: false };
+    await call(manage, 'POST', change, admin);
+    eq((await call(sync, 'GET', null, hr)).code, 401, 'blocked user');
+    await call(manage, 'POST', { ...change, active: true, password: 'test-pass-4' }, admin);
+    eq((await call(sync, 'GET', null, hr)).code, 401, 'old token after reset');
+    eq((await call(sync, 'GET', null, await login('hr.lead', 'test-pass-4'))).code, 200, 'new password');
   } finally {
     window.fetch = realFetch;
   }

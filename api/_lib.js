@@ -1,6 +1,8 @@
 // Shared helpers for the Vercel functions. Files starting with "_" are not exposed as routes.
 // Uses only Web APIs (crypto.subtle, fetch), so there are no npm dependencies.
 
+import { readAccounts, storageReady } from './_accounts.js';
+
 const enc = new TextEncoder();
 const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -24,7 +26,7 @@ export async function sign(payload) {
   return `${body}.${b64url(await crypto.subtle.sign('HMAC', await key(), enc.encode(body)))}`;
 }
 
-/** Returns the signed-in user, or null. Role is re-read from the env so removals apply at once. */
+/** Returns the signed-in user, or null. The account is re-read so removals and role changes apply at once. */
 export async function verify(req) {
   if (!authConfigured()) return null;
   const [body, sig] = String(req.headers.authorization || '').replace(/^Bearer /, '').split('.');
@@ -33,8 +35,11 @@ export async function verify(req) {
     if (!(await crypto.subtle.verify('HMAC', await key(), fromB64url(sig), enc.encode(body)))) return null;
     const p = JSON.parse(new TextDecoder().decode(fromB64url(body)));
     if (!p.exp || p.exp < Date.now()) return null;
-    const u = users().find((x) => x.username === p.sub);
-    return u ? { username: u.username, role: u.role === 'admin' ? 'admin' : 'viewer' } : null;
+    const fixed = users().find((x) => x.username === p.sub);
+    if (fixed) return { username: fixed.username, role: fixed.role === 'admin' ? 'admin' : 'viewer' };
+    if (!storageReady()) return null;
+    const u = (await readAccounts()).list.find((x) => x.username === p.sub);
+    return u && u.active && u.salt === p.pv ? { username: u.username, role: u.role } : null;
   } catch {
     return null;
   }

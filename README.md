@@ -109,6 +109,15 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 Use long unique passwords, mark the variables as **Sensitive** in Vercel, and consider a Vercel
 Firewall rate limit on `/api/auth`. Never put passwords or tokens in the code.
 
+### Team logins (Manage Users)
+
+Sign in with your `ADMIN_USERS` account, open **Manage Users** and press **Add User**.
+Roles: `Admin` (everything), `HR / Staff` (add, issue, return, import), `View only`.
+Accounts are kept, with hashed passwords, beside the data (`data/users.json`, or an Apps Script
+property), so a storage backend must be connected. You can block, reset or remove anyone at any time.
+The limits between Admin and HR / Staff (delete, restore, thresholds) are enforced by the app
+screen; the server lets both save the workbook.
+
 ### Option A: `.xlsx` in a private GitHub repository
 
 1. Create a **second, private** repository such as `inventory-data`, with a README so `main` exists.

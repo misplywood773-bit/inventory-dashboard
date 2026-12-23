@@ -33,6 +33,11 @@ function doPost(e) {
       props.setProperty('VERSION', next);
       return json({ version: next });
     }
+    if (body.action === 'users_get') return json({ users: JSON.parse(props.getProperty('USERS') || '[]') });
+    if (body.action === 'users_put') {
+      props.setProperty('USERS', JSON.stringify(body.users));
+      return json({ ok: true });
+    }
     return json({ error: 'Unknown action' });
   } catch (err) {
     return json({ error: String(err) });

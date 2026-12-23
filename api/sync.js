@@ -89,7 +89,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') return send(res, 200, backend ? { backend: name, ...(await backend.read()) } : { backend: null });
     if (req.method !== 'PUT') return send(res, 405, { error: 'Method not allowed' });
-    if (user.role !== 'admin') return send(res, 403, { error: 'Your role is read-only.' });
+    if (user.role === 'viewer') return send(res, 403, { error: 'Your role is read-only.' });
     if (!backend) return send(res, 503, { error: 'No storage backend is configured.' });
     return send(res, 200, await backend.write(req.body || {}, user));
   } catch (e) {

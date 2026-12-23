@@ -79,7 +79,7 @@ input[type=checkbox] { width: auto; }
 .side-btn.green { background: #0fa968; }
 .side-btn.ghost { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .25); }
 .side-btn:hover { filter: brightness(1.1); }
-body[data-role=viewer] .admin-only { display: none; }
+body[data-role=viewer] .write-only, body:not([data-role=admin]) .owner-only { display: none; }
 main { margin-left: var(--side); padding: 26px; }
 
 @media (min-width: 901px) {

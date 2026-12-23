@@ -8,6 +8,8 @@
   const { assetLabel, isUnit, today, lower } = S.helpers;
 
   const canWrite = () => App.auth.canWrite();
+  const isAdmin = () => App.auth.isAdmin();
+  const adminBtn = (label, fn, cls) => (isAdmin() ? btn(label, fn, cls) : '');
   const empName = (id) => (S.employee(id) || {}).name || id;
   const empLink = (id) => (id ? html`<a href="#employee/${encodeURIComponent(id)}">${empName(id)}</a> <small class="muted">${id}</small>` : '');
   const badge = (text) => html`<span class="badge ${text === 'Allocated' || text === 'Inactive' ? 'b-out' : 'b-in'}">${text}</span>`;
@@ -27,6 +29,7 @@
     Employees: 'Open a name to see everything that person holds.',
     'Employee Asset Profile': 'Current items and full history.',
     'Audit Trail': 'Every stock entry, allocation, return and transfer.',
+    'Manage Users': 'Give your team their own login and choose what each person can do.',
   };
   const head = (title, ...actions) => html`<header class="page-head"><div><h1>${title}</h1>${SUBTITLE[title] ? html`<p>${SUBTITLE[title]}</p>` : ''}</div><div class="actions">${actions}</div></header>`;
   const kpi = (label, value, note, tone = 'blue', share) => html`<div class="card kpi ${tone}"><span>${label}</span><strong>${value.toLocaleString()}${share == null ? '' : html`<em>(${share}%)</em>`}</strong><small>${note}</small></div>`;
@@ -147,7 +150,7 @@
         {
           label: '',
           render(s) {
-            if (s.status !== 'Allocated') return html`<span class="row-actions">${writeBtn('Allocate', () => A.issueSim(s.sim_number))}${writeBtn('Delete', () => A.removeStock('sim', s.sim_number, `SIM ${s.sim_number}`), 'danger')}</span>`;
+            if (s.status !== 'Allocated') return html`<span class="row-actions">${writeBtn('Allocate', () => A.issueSim(s.sim_number))}${adminBtn('Delete', () => A.removeStock('sim', s.sim_number, `SIM ${s.sim_number}`), 'danger')}</span>`;
             const h = S.holdings(s.employee_id).find((x) => x.ref_id === s.sim_number);
             return html`<span class="row-actions">${writeBtn('Return', () => A.returnItem(h))}${writeBtn('Transfer', () => A.transferItem(h))}</span>`;
           },
@@ -174,7 +177,7 @@
         { label: 'Qty', key: 'quantity', num: true },
         { label: 'Received', key: 'received_date' },
         { label: 'Remarks', key: 'remarks' },
-        { label: '', render: (r) => writeBtn('Delete', () => A.removeStock('kit', r.receipt_id, `${r.quantity} × ${itemName(r)}`), 'danger') },
+        { label: '', render: (r) => adminBtn('Delete', () => A.removeStock('kit', r.receipt_id, `${r.quantity} × ${itemName(r)}`), 'danger') },
       ],
     });
   }
@@ -203,7 +206,7 @@
         { label: 'Status', render: (a) => (a.tracking === 'Bulk' ? html`<span class="badge">Bulk lot</span>` : badge(a.status)) },
         { label: 'Holder', render: (a) => (isUnit(a) ? empLink(a.employee_id) : 'See allocated list') },
         { label: 'Received', key: 'received_date' },
-        { label: '', render: (a) => (a.status === 'Allocated' && isUnit(a) ? '' : writeBtn('Delete', () => A.removeStock('asset', a.asset_id, `${a.item} ${assetLabel(a)}`), 'danger')) },
+        { label: '', render: (a) => (a.status === 'Allocated' && isUnit(a) ? '' : adminBtn('Delete', () => A.removeStock('asset', a.asset_id, `${a.item} ${assetLabel(a)}`), 'danger')) },
       ],
     });
   }
@@ -292,7 +295,7 @@
     const res = imp.results;
     const good = res ? res.filter((r) => !r.error).length : 0;
     host.innerHTML = html`
-      ${App.excel.isBackup(imp.wb) ? html`<section class="card notice"><h2>This is a full backup file</h2><p>Restoring <b>replaces all current data</b> with the contents of ${imp.name}. A copy of the current data is downloaded first.</p>${btn('Restore full backup', restoreBackup, 'danger')}</section>` : ''}
+      ${isAdmin() && App.excel.isBackup(imp.wb) ? html`<section class="card notice"><h2>This is a full backup file</h2><p>Restoring <b>replaces all current data</b> with the contents of ${imp.name}. A copy of the current data is downloaded first.</p>${btn('Restore full backup', restoreBackup, 'danger')}</section>` : ''}
       <section class="card">
         <h2>2. Map columns</h2>
         <div class="form-grid">
@@ -364,15 +367,10 @@
       </section>
       <section class="card">
         <h2>Low-stock thresholds</h2>
-        <form id="thresholds"><div class="form-grid tight">${items.map((i) => html`<label class="field"><span>${i}</span><input type="number" min="0" name="${i}" value="${S.threshold(i)}" ${canWrite() ? '' : raw('disabled')}></label>`)}</div>
-        ${canWrite() ? html`<button type="submit" class="primary">Save thresholds</button>` : ''}</form>
+        <form id="thresholds"><div class="form-grid tight">${items.map((i) => html`<label class="field"><span>${i}</span><input type="number" min="0" name="${i}" value="${S.threshold(i)}" ${isAdmin() ? '' : raw('disabled')}></label>`)}</div>
+        ${isAdmin() ? html`<button type="submit" class="primary">Save thresholds</button>` : ''}</form>
       </section>
-      <section class="card">
-        <h2>Users</h2>
-        ${local ? html`<p class="muted">Browser-only accounts protect the screen, not the data. For real protection deploy with server login (README.md).</p>
-          <ul class="plain">${App.auth.listUsers().map((u) => html`<li><span>${u.username} <span class="badge">${u.role}</span></span>${u.username !== App.auth.user().username ? writeBtn('Remove', () => { App.auth.removeUser(u.username); App.render(); }, 'danger') : ''}</li>`)}</ul>
-          ${writeBtn('Add user', addUser)}` : html`<p class="muted">Users are managed with the ADMIN_USERS environment variable on Vercel.</p>`}
-      </section>`.toString();
+`.toString();
     $('#thresholds', main).addEventListener('submit', (e) => {
       e.preventDefault();
       try {
@@ -382,14 +380,78 @@
     });
   }
 
-  function addUser() {
+  /* ---------- users ---------- */
+  const ROLE_LABEL = { admin: 'Admin (full access)', staff: 'HR / Staff', viewer: 'View only' };
+  const ROLE_OPTIONS = [['staff', 'HR / Staff: add stock, issue, return, import'], ['viewer', 'View only: can see and export'], ['admin', 'Admin: everything, including users and delete']];
+
+  function usersPage(main) {
+    if (!isAdmin()) { main.innerHTML = html`${head('Manage Users')}<p>Only an admin can manage users.</p>`.toString(); return; }
+    const local = App.auth.mode() === 'local';
+    main.innerHTML = html`
+      ${head('Manage Users', btn('➕ Add User', () => userForm(), 'primary'))}
+      ${local ? html`<div class="card notice"><b>Browser-only mode:</b> accounts made here work only on this computer and this browser. To give your team access from their own computers, first set up server login and the data backend (see README.md, section 7), then add them here.</div>` : ''}
+      <section class="card"><h2>Users</h2><div id="t"><p class="muted">Loading…</p></div></section>
+      <section class="card"><h2>What each role can do</h2><ul class="plain">
+        <li><b>Admin</b><span>Everything: users, delete records, restore backup, thresholds</span></li>
+        <li><b>HR / Staff</b><span>Add stock, issue, return, transfer, employees, import</span></li>
+        <li><b>View only</b><span>See and export. No changes</span></li>
+      </ul></section>`.toString();
+    App.auth.listUsers().then((list) => {
+      const host = $('#t', main);
+      if (!host) return;
+      table(host, {
+        key: 'users',
+        rows: list.map((x) => Object.assign({ roleName: ROLE_LABEL[x.role], status: x.active ? 'Active' : 'Blocked' }, x)),
+        columns: [
+          { label: 'Name', key: 'name' },
+          { label: 'User ID', key: 'username' },
+          { label: 'Role', key: 'roleName' },
+          { label: 'Status', render: (x) => html`<span class="badge ${x.active ? 'b-in' : 'b-warn'}">${x.status}</span>` },
+          {
+            label: '',
+            render(x) {
+              if (x.username === App.auth.user().username) return html`<small class="muted">You</small>`;
+              if (x.fixed) return html`<small class="muted">Set on Vercel</small>`;
+              return html`<span class="row-actions">${btn('Edit', () => userForm(x))}${btn('Remove', () => removeUser(x), 'danger')}</span>`;
+            },
+          },
+        ],
+      });
+    }).catch((e) => {
+      const host = $('#t', main);
+      if (host) host.innerHTML = html`<p class="err">${e.message}</p>`.toString();
+    });
+  }
+
+  function userForm(user) {
     form({
-      title: 'Add user',
-      fields: [{ name: 'username', label: 'Username', required: true }, { name: 'password', label: 'Password (8+ characters)', type: 'password', required: true }, { name: 'role', label: 'Role', type: 'select', options: [['admin', 'Admin (full access)'], ['viewer', 'Viewer (read-only)']] }],
+      title: user ? `Edit ${user.username}` : 'Add user',
+      submit: user ? 'Save' : 'Create user',
+      fields: [
+        { name: 'name', label: 'Full name', required: true, value: user && user.name },
+        ...(user ? [] : [{ name: 'username', label: 'User ID (for sign in)', required: true, placeholder: 'e.g. hr.manager' }]),
+        { name: 'role', label: 'Role', type: 'select', options: ROLE_OPTIONS, value: user ? user.role : 'staff', wide: true },
+        { name: 'password', label: user ? 'New password (leave blank to keep)' : 'Password (8+ characters)', type: 'password', required: !user },
+        ...(user ? [{ name: 'active', label: 'Active (untick to block sign in)', type: 'checkbox', value: user.active }] : []),
+      ],
       async onSubmit(v) {
-        await App.auth.addUser(v.username, v.password, v.role);
+        await App.auth.changeUser({ action: user ? 'update' : 'add', username: user ? user.username : v.username.trim(), name: v.name.trim(), role: v.role, password: v.password, active: v.active });
         App.render();
-        return 'User added.';
+        return user ? 'User updated.' : 'User created. Share the User ID and password with them privately.';
+      },
+    });
+  }
+
+  function removeUser(user) {
+    form({
+      title: 'Remove user',
+      submit: 'Remove',
+      intro: `${user.name} (${user.username}) will no longer be able to sign in. Their past actions stay in the audit trail.`,
+      fields: [],
+      async onSubmit() {
+        await App.auth.changeUser({ action: 'remove', username: user.username });
+        App.render();
+        return 'User removed.';
       },
     });
   }
@@ -405,7 +467,7 @@
     } catch (e) { toast(e.message, 'error'); }
   }
 
-  const PAGES = { dashboard, sims, kits, assets, employees, employee, log, import: importPage, settings };
+  const PAGES = { dashboard, sims, kits, assets, employees, employee, log, import: importPage, settings, users: usersPage };
 
   App.views = {
     show(main, page, arg) {
