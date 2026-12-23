@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Tests</title><link rel="icon" href="data:,"></head>
+<body>
+  <h1>Tests</h1>
+  <p>Serve the project folder over http and open <code>/tests/</code>. Your saved data is restored afterwards.</p>
+  <pre id="out">Running…</pre>
+  <script>
+    // Keep the real data safe: tests run against a clean store and put it back at the end.
+    window.__backup = {};
+    for (const k of ['inv.db.v1', 'inv.meta.v1']) { window.__backup[k] = localStorage.getItem(k); localStorage.removeItem(k); }
+  </script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="../js/store.js"></script>
+  <script>window.App.auth = { canWrite: () => true, user: () => ({ username: 'test' }) };</script>
+  <script src="../js/excel.js"></script>
+  <script src="../js/sample.js"></script>
+  <script type="module" src="tests.js"></script>
+</body>
+</html>

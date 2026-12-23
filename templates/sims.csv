@@ -1,0 +1,3 @@
+sim_number,mobile_number,operator,batch_id,received_date,employee_id,name,department,designation,allocated_date,remarks
+8991999900000000001,9000000101,Jio,OLD-01,2025-04-01,,,,,,In stock
+8991999900000000002,9000000102,Jio,OLD-01,2025-04-01,EMP101,Sample Person,Sales,Executive,2025-04-05,Already allocated

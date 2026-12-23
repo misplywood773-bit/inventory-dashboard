@@ -1,0 +1,3 @@
+item,serial_number,asset_tag,brand_model,quantity,received_date,employee_id,name,department,designation,allocated_date,remarks
+Laptop,SN-DEMO-001,LAP-9001,Dell,1,2025-03-10,EMP101,Sample Person,Sales,Executive,2025-03-12,
+Bottle,,,,50,2025-03-10,,,,,,
