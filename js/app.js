@@ -12,6 +12,9 @@
     const [page = 'dashboard', ...rest] = location.hash.slice(1).split('/');
     const arg = rest.length ? decodeURIComponent(rest.join('/')) : '';
     App.views.show(main(), page || 'dashboard', arg);
+    const db = App.store.db();
+    const total = db.sim_inventory.length + db.sales_kit_stock.length + db.head_office_assets.length + db.allocations_log.length + db.employees.length;
+    $('#records').textContent = `Saved data: ${total.toLocaleString()} records`;
     $$('.nav a').forEach((a) => {
       const active = a.getAttribute('href') === `#${page || 'dashboard'}` || (page === 'employee' && a.getAttribute('href') === '#employees');
       a.classList.toggle('active', active);
@@ -47,7 +50,9 @@
     $('#login').hidden = true;
     $('#app').hidden = false;
     const u = App.auth.user();
-    $('#who').textContent = `${u.username} (${u.role})`;
+    document.body.dataset.role = u.role;
+    $('#who-name').textContent = u.role === 'admin' ? 'System Admin' : 'Viewer';
+    $('#who').textContent = `@${u.username} · ${u.role.toUpperCase()}`;
     App.render();
     await App.sync.pull();
     App.render();
@@ -57,11 +62,11 @@
     $('#app').hidden = true;
     $('#login').hidden = false;
     const setup = App.auth.needsSetup();
-    $('#login-title').textContent = setup ? 'Create your admin account' : 'Sign in';
+    $('#login-title').textContent = setup ? 'Create your admin account' : 'Welcome back';
     $('#login-note').textContent = setup
       ? 'First run: this account is stored only in this browser.'
-      : App.auth.mode() === 'server' ? 'Use the account configured on the server.' : 'Browser-only mode.';
-    $('#login-form button').textContent = setup ? 'Create account' : 'Sign in';
+      : 'Sign in to access your Inventory Dashboard';
+    $('#login-form button[type=submit]').textContent = setup ? 'Create account' : 'Sign in';
     $('#login-form input[name=username]').focus();
   }
 
@@ -72,7 +77,7 @@
       e.preventDefault();
       const f = e.target;
       const err = $('.form-error', f);
-      const button = $('button', f);
+      const button = $('button[type=submit]', f);
       err.textContent = '';
       button.disabled = true;
       try {
@@ -91,7 +96,25 @@
     $('#logout').addEventListener('click', () => { App.auth.logout(); location.hash = ''; location.reload(); });
     $('#export').addEventListener('click', App.views.exportNow);
     $('#sync').addEventListener('click', onSyncClick);
-    $('#menu').addEventListener('click', () => document.body.classList.toggle('nav-open'));
+    $('#menu').addEventListener('click', () => {
+      if (window.matchMedia('(max-width: 900px)').matches) document.body.classList.toggle('nav-open');
+      else document.body.classList.remove('nav-collapsed');
+    });
+    $('#collapse').addEventListener('click', () => document.body.classList.add('nav-collapsed'));
+    $('#eye').addEventListener('click', () => {
+      const input = $('#login-form input[name=password]');
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      $('#eye').setAttribute('aria-pressed', String(show));
+    });
+    // Company logo: used when assets/logo.png exists, otherwise the text logo stays.
+    const logo = new Image();
+    logo.onload = () => $$('.logo').forEach((box) => {
+      $('img', box).src = logo.src;
+      $('img', box).hidden = false;
+      $('.logo-text', box).hidden = true;
+    });
+    logo.src = 'assets/logo.png';
     main().addEventListener('click', (e) => {
       const b = e.target.closest('[data-h]');
       if (!b) return;

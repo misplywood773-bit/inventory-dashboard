@@ -27,18 +27,23 @@
     const st = (key && memory[key]) || { q: '', page: 0, f: {} };
     if (key) memory[key] = st;
     host.innerHTML = html`
+      ${search ? html`<div class="table-filters">
+        <label class="filter"><span>Search</span><input type="search" placeholder="Type to search…" value="${st.q}"></label>
+        ${filters.map((f) => html`<label class="filter"><span>${f.label}</span><select data-f="${f.key}"><option value="">All</option>${f.options.map((o) => html`<option ${st.f[f.key] === o ? raw('selected') : ''}>${o}</option>`)}</select></label>`)}
+        <button type="button" class="reset">Reset filters</button>
+      </div>` : ''}
       <div class="table-tools">
-        ${search ? html`<input type="search" placeholder="Search…" aria-label="Search" value="${st.q}">` : ''}
-        ${filters.map((f) => html`<select data-f="${f.key}" aria-label="${f.label}"><option value="">${f.label}: all</option>${f.options.map((o) => html`<option ${st.f[f.key] === o ? raw('selected') : ''}>${o}</option>`)}</select>`)}
         <span class="count"></span>
+        ${search ? html`<div class="export"><button type="button" data-x="xlsx">📊 Export in Excel</button><button type="button" data-x="csv">📄 Export in CSV</button></div>` : ''}
       </div>
       <div class="table-scroll"><table><thead><tr>${columns.map((c) => html`<th class="${c.num ? 'num' : ''}">${c.label}</th>`)}</tr></thead><tbody></tbody></table></div>
       <div class="pager"></div>`.toString();
 
     const body = $('tbody', host);
+    let found = rows;
     const draw = () => {
       const terms = st.q.toLowerCase().split(/\s+/).filter(Boolean);
-      const found = rows.filter((r) => {
+      found = rows.filter((r) => {
         if (filters.some((f) => st.f[f.key] && String(r[f.key]) !== st.f[f.key])) return false;
         const hay = Object.values(r).filter((v) => typeof v !== 'object').join(' ').toLowerCase();
         return terms.every((t) => hay.includes(t));
@@ -56,7 +61,44 @@
     if (s) s.addEventListener('input', () => { st.q = s.value; st.page = 0; draw(); });
     $$('select[data-f]', host).forEach((sel) => sel.addEventListener('change', () => { st.f[sel.dataset.f] = sel.value; st.page = 0; draw(); }));
     $('.pager', host).addEventListener('click', (e) => { if (e.target.dataset.p) { st.page += Number(e.target.dataset.p); draw(); } });
+    const reset = $('.reset', host);
+    if (reset) reset.addEventListener('click', () => {
+      Object.assign(st, { q: '', page: 0, f: {} });
+      s.value = '';
+      $$('select[data-f]', host).forEach((sel) => { sel.value = ''; });
+      draw();
+    });
+    $$('[data-x]', host).forEach((b) => b.addEventListener('click', () => {
+      const title = ($('h2', host.closest('section') || host) || $('#main h1') || {}).textContent || 'table';
+      try { exportRows(b.dataset.x, title, columns.filter((c) => c.label), found); } catch (e) { toast(e.message, 'error'); }
+    }));
     draw();
+  }
+
+  /** Download the filtered rows (all pages) exactly as the table shows them. */
+  function exportRows(kind, title, columns, rows) {
+    const plain = (c, r) => {
+      if (!c.render) return r[c.key] == null ? '' : r[c.key];
+      const t = document.createElement('template');
+      t.innerHTML = render(c.render(r));
+      return t.content.textContent.trim();
+    };
+    const data = [columns.map((c) => c.label), ...rows.map((r) => columns.map((c) => plain(c, r)))];
+    const name = `${title.replace(/[^A-Za-z0-9]+/g, '_')}_${App.store.helpers.today()}.${kind}`;
+    if (kind === 'xlsx') {
+      if (!window.XLSX) throw new Error('The Excel library did not load. Reload the page.');
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(data), 'Data');
+      window.XLSX.writeFile(wb, name);
+      return;
+    }
+    // A leading = + - @ would run as a formula when the CSV is opened in Excel.
+    const cell = (v) => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + data.map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   function modal(title, content) {

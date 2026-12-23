@@ -19,13 +19,24 @@
   const writeBtn = (label, fn, cls) => (canWrite() ? btn(label, fn, cls) : '');
   const run = (i) => handlers[i] && handlers[i]();
 
-  const head = (title, ...actions) => html`<header class="page-head"><h1>${title}</h1><div class="actions">${actions}</div></header>`;
-  const kpi = (label, value, note, tone = '') => html`<div class="card kpi ${tone}"><span>${label}</span><strong>${value.toLocaleString()}</strong><small>${note}</small></div>`;
+  const SUBTITLE = {
+    Overview: 'Figures update automatically from stock and allocation records.',
+    'SIM Cards': 'Incoming batches, pending stock and allocated SIMs.',
+    'Sales Team Kit': 'Shirts, kits, files and bags: received, available and issued.',
+    'Head Office Assets': 'Laptops, phones, accessories and system hardware.',
+    Employees: 'Open a name to see everything that person holds.',
+    'Employee Asset Profile': 'Current items and full history.',
+    'Audit Trail': 'Every stock entry, allocation, return and transfer.',
+  };
+  const head = (title, ...actions) => html`<header class="page-head"><div><h1>${title}</h1>${SUBTITLE[title] ? html`<p>${SUBTITLE[title]}</p>` : ''}</div><div class="actions">${actions}</div></header>`;
+  const kpi = (label, value, note, tone = 'blue', share) => html`<div class="card kpi ${tone}"><span>${label}</span><strong>${value.toLocaleString()}${share == null ? '' : html`<em>(${share}%)</em>`}</strong><small>${note}</small></div>`;
+  const percent = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
+  const TONES = ['blue', 'green', 'orange', 'purple'];
 
   function stockCards(rows) {
-    return html`<div class="stock-cards">${rows.map((r) => {
+    return html`<div class="stock-cards">${rows.map((r, i) => {
       const low = r.received > 0 && r.available <= S.threshold(r.item);
-      return html`<div class="card stock ${low ? 'low' : ''}">
+      return html`<div class="card stock ${low ? 'low red' : TONES[i % TONES.length]}">
         <h3>${r.item}${low ? html` <span class="badge b-warn">⚠ Low</span>` : ''}</h3>
         <dl><div><dt>Received</dt><dd>${r.received}</dd></div><div><dt>Available</dt><dd>${r.available}</dd></div><div><dt>Issued</dt><dd>${r.allocated}</dd></div></dl>
         ${r.variants.length > 1 || (r.variants[0] && r.variants[0].variant) ? html`<small class="muted">${r.variants.map((v) => `${v.variant || 'No size'}: ${v.available}/${v.received}`).join(' · ')} (available/received)</small>` : ''}
@@ -91,10 +102,11 @@
       ${head('Overview', writeBtn('Add SIM batch', A.addSims), writeBtn('Issue kit', A.issueKit), writeBtn('Allocate asset', A.issueAsset, 'primary'))}
       ${empty ? html`<div class="card notice">No records yet. Add stock, ${canWrite() ? html`<a href="#import">import your existing Excel file</a>, or ${btn('load sample data', loadSample)}` : 'or ask an admin to add it'}.</div>` : ''}
       <div class="kpis">
-        ${kpi('Total stock', sum('received'), `${sum('available').toLocaleString()} units available`)}
-        ${kpi('Available SIMs', sims.available, `${sims.received} received, ${sims.allocated} allocated`)}
-        ${kpi('Allocated items', sum('allocated'), `${new Set(S.allHoldings().map((h) => lower(h.employee_id))).size} employees holding`)}
-        ${kpi('Low-stock alerts', low.length, low.length ? 'Items at or below threshold' : 'All stocked items are above threshold', low.length ? 'warn' : '')}
+        ${kpi('Total stock', sum('received'), 'All units on record', 'green')}
+        ${kpi('Available', sum('available'), 'Units in stock', 'blue', percent(sum('available'), sum('received')))}
+        ${kpi('Allocated', sum('allocated'), `${new Set(S.allHoldings().map((h) => lower(h.employee_id))).size} employees holding`, 'purple', percent(sum('allocated'), sum('received')))}
+        ${kpi('Available SIMs', sims.available, `${sims.received} received, ${sims.allocated} allocated`, 'orange')}
+        ${kpi('Low-stock alerts', low.length, low.length ? 'Items at or below threshold' : 'All above threshold', low.length ? 'red' : 'green')}
       </div>
       <div class="grid-2">
         <section class="card">
@@ -117,7 +129,7 @@
     const r = S.stockByItem('SIM')[0];
     main.innerHTML = html`
       ${head('SIM Cards', writeBtn('Add SIM batch', A.addSims), writeBtn('Allocate SIM', () => A.issueSim(), 'primary'))}
-      <div class="kpis">${kpi('Received', r.received, 'All SIMs on record')}${kpi('Pending / In stock', r.available, 'Ready to allocate', r.received && r.available <= S.threshold('SIM') ? 'warn' : '')}${kpi('Allocated', r.allocated, 'With employees')}</div>
+      <div class="kpis">${kpi('Received', r.received, 'All SIMs on record', 'green')}${kpi('Pending / In stock', r.available, 'Ready to allocate', r.received && r.available <= S.threshold('SIM') ? 'red' : 'orange', percent(r.available, r.received))}${kpi('Allocated', r.allocated, 'With employees', 'blue', percent(r.allocated, r.received))}</div>
       <section class="card"><h2>SIM register</h2><div id="t"></div></section>`.toString();
     table($('#t', main), {
       key: 'sims',
